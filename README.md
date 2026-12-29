@@ -2,7 +2,13 @@
 
 面向 Windows 和 macOS 的非官方 MIB3 离线模拟器项目，目标是通过 QEMU 在本机运行不同版本的 MIB3 固件
 
-目前可以列出升级包里的 MMX3 组件目录，检查本机 QEMU 版本及 `virt` 虚拟板支持情况，原厂内核启动、系统服务和 MMI 图形界面尚未集成
+目前可以列出升级包里的 MMX3 组件目录，检查本机 QEMU 版本及 `virt` 虚拟板支持情况
+
+## 4420 MMI 离线界面演示
+
+视频展示了 4420 MMI 的主屏、驾驶模式和虚拟驾驶舱，当前命令行工具（CLI）暂不能启动完整固件
+
+https://github.com/user-attachments/assets/bc8e81e7-746a-4605-82fc-1031670dddab
 
 ## 准备环境
 
