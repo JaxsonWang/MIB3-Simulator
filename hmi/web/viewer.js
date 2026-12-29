@@ -163,15 +163,71 @@
     byId('running').textContent = '离线运行';
     byId('running').className = 'ready';
   }
+  const note = byId('offline-note');
+  function showNote(message) {
+    if (note.textContent === message) return;
+    note.textContent = message;
+    note.hidden = !message;
+  }
+
+  // Angular 通过历史记录切换视图，不一定触发 hashchange，以实际挂载的页面为准
+  function watchOfflineState(page) {
+    const failures = new Map();
+    let favoriteAttempt = false;
+    function update() {
+      if (page !== frame.contentDocument) return;
+      for (const element of failures.keys()) {
+        if (!element.isConnected) failures.delete(element);
+      }
+      const assets = [...new Set(failures.values())];
+      if (assets.length) {
+        showNote('当前车型的驾驶模式' + assets.join('和') + '未能载入');
+      } else if (page.getElementById('Screen:ASI_INIT_PHONE_APPS')) {
+        showNote('手机接口未接入，离线模拟无法读取设备和授权状态');
+      } else if (favoriteAttempt && page.getElementById('Screen:HOME')) {
+        showNote('收藏需要外部 Asterix 单元，当前仅运行 MMI 界面');
+      } else {
+        favoriteAttempt = false;
+        showNote('');
+      }
+    }
+    // 收藏的原厂路由在缺少 Asterix 时返回主屏，不拦截原厂点击
+    page.addEventListener('click', event => {
+      favoriteAttempt = Boolean(event.target.closest('au3-home-screen-tile#Favorites'));
+      update();
+    }, true);
+    page.addEventListener('error', event => {
+      const item = event.target;
+      const src = item.currentSrc || item.src;
+      if (!src || !item.closest('au3-drive-select')) return;
+      if (!new URL(src, page.baseURI).pathname.startsWith('/decorators/W642_Driveselect/')) return;
+      // 原厂失败处理会换成默认车型，预览需保留选中车款和原始加载失败
+      event.stopPropagation();
+      failures.set(item, item.tagName === 'IMG' ? '车图' : '动画');
+      update();
+    }, true);
+    function loaded(event) {
+      if (failures.delete(event.target)) update();
+    }
+    page.addEventListener('load', loaded, true);
+    page.addEventListener('loadeddata', loaded, true);
+    const changes = new MutationObserver(update);
+    changes.observe(page, { childList: true, subtree: true });
+    page.defaultView.addEventListener('pagehide', () => changes.disconnect(), { once: true });
+    update();
+  }
+
   function frameLoaded(event) {
     if (event.currentTarget !== frame) return;
     const page = frame.contentDocument;
     if (!page) return;
+    watchOfflineState(page);
     observer.observe(page, { childList: true, subtree: true });
     checkHome();
   }
 
   function launch(config = draft) {
+    showNote('');
     observer.disconnect();
     clearTimeout(loadingTimer);
     byId('running').className = '';

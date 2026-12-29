@@ -182,3 +182,15 @@
 @media (prefers-reduced-motion: reduce) {
   .vs-car [data-door], .vs-toggle input::before { transition: none; }
 }
+
+.vs-trip { display: grid; gap: 10px; padding: 0 0 15px; }
+.vs-trip .vs-choice { font-size: 14px; font-weight: 600; }
+.vs-trip .vs-choice select { font-size: 13px; font-weight: 400; }
+.vs-trip-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.vs-trip-actions button { padding: 9px 4px; font-weight: 550; background: var(--field); }
+.vs-trip-actions button:enabled:hover { background: #313d49; }
+#trip-toggle { color: #0d2236; background: var(--accent); }
+#trip-toggle:enabled:hover { background: #a8daff; }
+.vs-trip .vs-metrics { gap: 8px 14px; font-size: 12px; }
+.vs-trip .vs-metrics strong { white-space: nowrap; }
+.vs-range:has(:disabled) { opacity: .55; }

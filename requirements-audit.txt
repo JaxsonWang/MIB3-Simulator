@@ -1,0 +1,5 @@
+# 仅用于本机 HMI 自动化验收，常规预览无需安装
+playwright==1.57.0
+pyee==13.0.0
+greenlet==3.3.0
+typing-extensions==4.15.0

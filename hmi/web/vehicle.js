@@ -196,13 +196,18 @@ window.installVehicle = function ({ load, of, BehaviorSubject, config, signal, c
           specialState: currentValue < 2.1 ? load('L7Ic').g.WeakWarning : load('L7Ic').g.OK
         })))
       ));
+      this.tireValuesTemperature$$ = signal('tyreTemperature').pipe(
+        map(Math.round), load('Ohay').a(), map(currentValue => corners.map(() => ({
+          currentValue, unitTemperature: 'C', specialState: load('L7Ic').g.OK
+        })))
+      );
       this.initTireData();
       this.initDisabledState();
       this.initAvailable();
     };
   }
 
-  // 统计图使用离线示例区间，温度数据来自面板，普通与 RS 页由原厂逻辑互斥
+  // 普通与 RS 页由原厂逻辑互斥，统计和峰值只来自当前本地行程
   const monitor = load('wOl2').a.prototype;
   // 菜单给未连接的模块设置了初值，详情页则要等九路数据全部到达
   // 离线未建模的模块明确报告不可用，避免加入真实传感器的永久等待
@@ -214,8 +219,8 @@ window.installVehicle = function ({ load, of, BehaviorSubject, config, signal, c
     this.energyflowItem$ = missing;
     this.vehicleTiltAngleService.vehicelTiltAngleCarFunction$ = missing;
     this.chassisService.eabcCarFunction$ = missing;
-    this.rsMonitorAccelFunc$ = missing;
     if (!has.rs) {
+      this.rsMonitorAccelFunc$ = missing;
       this.rsMonitorTempFunc$ = missing;
       this.displayAsRs$ = of(false);
     }
@@ -232,24 +237,44 @@ window.installVehicle = function ({ load, of, BehaviorSubject, config, signal, c
   };
   if (has.monitor) {
     const Statistic = load('LCCp').c;
-    const interval = (index, distance) => ({
-      intervalCounter: index,
-      totalDistance: distance,
-      ratioEmissionFree: config.power === 'ice' ? 0 : config.power === 'ev' ? 100 : 25 + index * 17 % 60
-    });
+    const distinct = load('Ohay').a;
+    const statistic = name => of(new Statistic({
+      name, unit: load('m28U').a.Km, currentInterval: { id: name }
+    }));
+    function interval(scope) {
+      return signal('tripStats').pipe(
+        map(data => ({
+          totalDistance: scope === 'total' ? data.km : 0,
+          ratioEmissionFree: data[scope],
+          valueState: data[scope] === null
+        })),
+        distinct((a, b) => a.totalDistance === b.totalDistance && a.ratioEmissionFree === b.ratioEmissionFree)
+      );
+    }
     monitor.initShortTermStatistic = function () {
-      const currentInterval = interval(0, 5);
-      this.shortTermStatisticItem$ = of(new Statistic({ name: 'shortTermStatistic', currentInterval }));
-      this.shortTermStatisticCurrentInterval$ = of(currentInterval);
-      this.shortTermStatisticHistoryIntervals$ = of(Array.from({ length: 29 }, (_, i) => interval(i + 1, 5)));
+      this.shortTermStatisticItem$ = statistic('shortTermStatistic');
+      this.shortTermStatisticCurrentInterval$ = interval('current');
+      this.shortTermStatisticHistoryIntervals$ = signal('intervalHistory').pipe(
+        distinct((a, b) => a.length === b.length && a.every((value, index) => value === b[index])),
+        map(history => history.map((ratioEmissionFree, index) => ({
+          intervalCounter: index + 1, totalDistance: 5, ratioEmissionFree
+        })))
+      );
     };
     monitor.initLongTermStatistic = function () {
-      const currentInterval = interval(21, 760);
-      this.longTermStatisticItem$ = of(new Statistic({ name: 'longTermStatistic', currentInterval }));
-      this.longTermStatisticInterval$ = of(currentInterval);
+      this.longTermStatisticItem$ = statistic('longTermStatistic');
+      this.longTermStatisticInterval$ = interval('total');
     };
   }
   if (has.rs) {
+    monitor.initRsMonitorAcceleration = function () {
+      // 原厂加速度表按左、右、制动、加速显示本次行程最高值
+      const unitAcceleration = load('ud92').a.G;
+      this.rsMonitorAccelMax$ = ['peakLeft', 'peakRight', 'peakBrake', 'peakDrive'].map(
+        key => measure(key, key, 0, 1, { unitAcceleration })
+      );
+      this.rsMonitorAccelFunc$ = of(new CarFunction(true, false));
+    };
     monitor.initRsMonitorTemperature = function () {
       this.displayAsRs$ = of(true);
       const celsius = { unitTemperature: 'C' };

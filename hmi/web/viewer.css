@@ -95,6 +95,21 @@ button:disabled, select:disabled { cursor: default; opacity: .56; }
   text-align: center;
 }
 #retry { padding: 9px 18px; border: 1px solid var(--line); }
+#offline-note {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 6px 12px;
+  border: 1px solid #5b5038;
+  border-radius: 6px;
+  color: #ffe0a3;
+  background: #211d16f2;
+  pointer-events: none;
+  text-align: center;
+}
 .status {
   min-height: 39px;
   padding: 8px 20px;
@@ -129,7 +144,7 @@ button:disabled, select:disabled { cursor: default; opacity: .56; }
 .panel-header h1 { font-size: 16px; font-weight: 600; margin: 0; }
 #close { padding: 7px; color: var(--muted); }
 #configuration { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
-.profile-scroll, #simulation {
+.profile-scroll, #simulation, #music {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -193,7 +208,7 @@ button:disabled, select:disabled { cursor: default; opacity: .56; }
   #backdrop { position: absolute; inset: 0; background: #0008; border-radius: 0; z-index: 1; }
   #backdrop:hover { background: #0008; }
 }
-@media (max-width: 560px) {
+@media (max-width: 660px) {
   .toolbar { padding: 7px 9px; min-height: 50px; }
   .identity { gap: 6px; font-size: 16px; }
   .identity span, .toolbar nav button[data-pane] svg { display: none; }
@@ -202,4 +217,11 @@ button:disabled, select:disabled { cursor: default; opacity: .56; }
   .toolbar #fullscreen { margin-left: 0; padding: 8px 5px; }
   .status { gap: 8px; padding: 7px 10px; font-size: 11px; }
   #active-mode { padding-left: 8px; }
+}
+
+@media (max-width: 404px) {
+  .identity svg { display: none; }
+  .toolbar nav button[data-pane] { padding: 8px 5px; }
+  .toolbar { padding-inline: 6px; }
+  .toolbar #fullscreen { padding-inline: 4px; }
 }

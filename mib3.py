@@ -88,6 +88,16 @@ def main() -> int:
     hmi.add_argument("--slot", help="选择升级包中的 IVI 槽位")
     hmi.add_argument("--port", type=int, default=0, help="本机 HTTP 端口，默认自动选择")
     hmi.add_argument("--no-browser", action="store_true", help="只打印访问地址，不自动打开浏览器")
+    audit = commands.add_parser("audit", help="离线遍历原厂车型和菜单，保存截图与报告")
+    audit.add_argument("root", type=Path, help="包含 Data 和 Meta 的升级包根目录")
+    audit.add_argument("--slot", help="选择升级包中的 IVI 槽位")
+    audit.add_argument("--scope", choices=("all", "matrix", "menus"), default="all",
+                       help="全部检查、车型矩阵或多级菜单，默认全部")
+    audit.add_argument("--model", type=int, action="append", help="只检查指定车型编号，可重复，仅用于矩阵")
+    audit.add_argument("--jobs", type=int, default=4, choices=range(1, 9), help="并发浏览器页面数，默认 4")
+    audit.add_argument("--max-depth", type=int, default=5, choices=range(1, 9), help="菜单遍历深度，默认 5")
+    audit.add_argument("--browser", choices=("chrome", "msedge", "chromium"), default="chrome",
+                       help="使用已安装的 Chrome、Edge 或 Playwright Chromium")
     args = parser.parse_args()
 
     try:
@@ -95,6 +105,12 @@ def main() -> int:
             inspect_package(args.root)
         elif args.command == "qemu":
             check_qemu(args.binary)
+        elif args.command == "audit":
+            if args.scope == "menus" and args.model:
+                parser.error("--model 仅用于车型矩阵，不能与 --scope menus 一起使用")
+            from hmi.audit.runner import run_audit
+
+            return run_audit(args)
         else:
             from hmi.server import run_hmi
 

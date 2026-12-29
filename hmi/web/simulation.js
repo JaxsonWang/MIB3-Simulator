@@ -94,7 +94,20 @@
         ${options.map(value => `<option>${value}</option>`).join('')}</select></label>`;
     }
 
-    let html = dashboard() + group('行驶状态',
+    const trip = `<section class="vs-trip" aria-label="模拟行程">
+      <label class="vs-choice">模拟行程<select id="trip-scenario">
+        <option value="city">城市道路</option><option value="highway">高速巡航</option>
+      </select></label>
+      <div class="vs-trip-actions">
+        <button type="button" id="trip-toggle">开始行驶</button>
+        <button type="button" id="trip-stop" disabled>结束行程</button>
+      </div>
+      ${metrics({ journey: '本次里程', elapsed: '行驶时间', consumption: '百公里能耗', range: '模拟续航',
+        ...(!ev ? { petrol: '已用燃油' } : {}), ...(battery ? { electricity: '已用电量' } : {}),
+        ...(config.power !== 'phev' ? { averageSpeed: '平均车速' } : {}) })}
+      <p class="vs-note" id="trip-note"></p>
+    </section>`;
+    let html = dashboard() + trip + group('行驶状态',
       toggle('ignition', '点火') + toggle('engine', ev ? '驱动就绪' : '发动机') +
       toggle('reverse', '倒车') + range('speed', '车速', 0, 300, ' km/h') +
       (ev ? '' : range('rpm', '发动机转速', 0, 8500, ' rpm', 50)) +
@@ -117,6 +130,7 @@
       const temperatures = zones.map(zone =>
         range('climate' + zone, corners[zone], 16, 30, ' °C', 0.5)).join('');
       html += group('四区空调', toggle('climateOn', '空调') +
+        '<div class="vs-note" data-read="cabinReading"></div>' +
         `<fieldset data-requires="climateOn"><div class="vs-pairs">${temperatures}</div>` +
         range('fanSpeed', '风量', 1, 6, ' 档') + toggle('circulateAuto', '自动内循环') +
         toggle('ionizer', '离子发生器') + toggle('auxiliaryHeating', '辅助加热') +
@@ -176,7 +190,6 @@
     }
     if (has.efficiency || (has.etron && battery)) {
       html += group(battery && has.etron ? '能耗与充电' : '节能辅助',
-        metrics({ consumption: '百公里能耗', range: '模拟续航' }) +
         (has.efficiency ? toggle('eco', '节能模式') : '') +
         (has.efficiency || config.power === 'phev' ? toggle('predictiveHints', '预测提示') : '') +
         (battery && has.etron ?
@@ -191,7 +204,7 @@
   function apply(state, key, value, config) {
     // 高速拒绝新的升高请求，保留用户先前选定的低位或标准位
     if (key === 'height' && value === '升高' && state.speed > 80) return;
-    const electric = config.power === 'ev';
+    const wasElectric = window.mib3Drive.electric(state, config);
     const wasRunning = state.engine;
     const previousSpeed = state.speed;
     state[key] = value;
@@ -225,7 +238,8 @@
       state.ignition = true;
       state.charging = false;
       if (state.reverse) state.speed = Math.min(state.speed, 20);
-      if (!electric && key !== 'rpm' && (!wasRunning || state.speed !== previousSpeed || key === 'driveMode')) {
+      if (window.mib3Drive.electric(state, config)) state.rpm = 0;
+      else if (key !== 'rpm' && (!wasRunning || state.speed !== previousSpeed || key === 'driveMode' || wasElectric)) {
         const ratio = state.driveMode === '动态' ? 25 : 17;
         state.rpm = Math.min(8500, 800 + Math.round(state.speed * ratio / 50) * 50);
       }
@@ -241,32 +255,39 @@
   // 功率、能耗、续航等由面板输入估算，参数仅用于演示，不对应任何量产车型
   function readings(s, config) {
     const ev = config.power === 'ev';
-    const useBattery = ev || (s.electric && s.battery > 0);
+    const useBattery = window.mib3Drive.electric(s, config);
     const count = doors.filter(key => s[key]).length;
     const gear = s.reverse ? 'R' : s.speed ? 'D' : 'P';
     const low = zones.filter(zone => s['pressure' + zone] < 2.1);
     const effort = s.engine ? s.throttle / 100 : 0;
-    const load = (1 + s.speed ** 2 / 38000 + effort * 0.3) * (s.eco ? 0.86 : 1);
-    const fuelUse = 6.8 * load;
-    const powerUse = (19 - s.regen * 0.6) * load;
+    const { fuelUse, powerUse, capacity } = window.mib3Drive.demand(s, config);
     const fuelRange = ev ? 0 : 54 * s.fuel / fuelUse;
-    const capacity = ev ? 80 : config.power === 'phev' ? 16 : 0;
     const energyRange = capacity * s.battery / powerUse;
     let motion = s.ignition ? '已点火' : '已熄火';
-    if (s.engine) motion = ev ? '驱动就绪' : '发动机运行';
+    if (s.engine) motion = useBattery ? '电驱运行' : s.rpm + ' rpm';
+    const seconds = Math.floor(s.tripSeconds);
+    const clock = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+    const live = ['running', 'paused'].includes(s.tripStatus);
     const direction = config.equipment.camera ? s.cameraView + ' · ' : '';
     return {
-      ...s, motion: gear + ' · ' + motion, doors: count ? count + ' 扇车门开启' : '车门已关闭',
+      ...s,
+      fuel: Number(s.fuel.toFixed(2)), battery: Number(s.battery.toFixed(2)),
+      journey: s.tripKm.toFixed(3) + ' km', elapsed: clock.map(v => String(v).padStart(2, '0')).join(':'),
+      averageSpeed: (s.tripSeconds ? s.tripKm * 3600 / s.tripSeconds : 0).toFixed(1) + ' km/h',
+      petrol: s.tripFuel.toFixed(3) + ' L', electricity: s.tripEnergy.toFixed(3) + ' kWh',
+      cabinReading: '当前车内温度 ' + s.cabinTemperature.toFixed(1) + ' °C',
+      motion: gear + ' · ' + motion + (live ? ' · ' + s.driveMode : ''), doors: count ? count + ' 扇车门开启' : '车门已关闭',
       cruise: s.acc ? '巡航中 · ' + s.distance + ' 档车距' : '开启巡航会按设定车速模拟行驶',
       parkingStatus: s.parking ? direction + (s.obstacle < 40 ? '距离过近' : '探测中') :
         s.autoParking ? '待机 · 倒车时自动开启，超过 20 km/h 关闭' : '待机 · 点火后可在低速时手动开启',
       clearance: s.speed > 80 ? '高速行驶时不可升高' :
         '模拟离地间隙 ' + ({ 降低: 110, 标准: 140, 升高: 175 })[s.height] + ' mm',
-      tyres: low.length ? low.map(zone => corners[zone]).join('、') + '轮模拟低压' : '模拟胎压正常',
+      tyres: (low.length ? low.map(zone => corners[zone]).join('、') + '轮模拟低压' : '模拟胎压正常') +
+        ' · 胎温 ' + Math.round(s.tyreTemperature) + ' °C',
       power: Math.round(effort * (ev ? 220 : 185)) + ' kW',
       torque: Math.round(effort * (ev ? 420 : 370)) + ' Nm',
       boost: ev ? s.throttle + '%' : (effort * 1.5).toFixed(2) + ' bar',
-      acceleration: (effort * 0.74).toFixed(2) + ' g',
+      acceleration: (live ? s.accelerationG : effort * 0.74).toFixed(2) + ' g',
       consumption: useBattery ? powerUse.toFixed(1) + ' kWh' : fuelUse.toFixed(1) + ' L',
       range: Math.round(fuelRange + energyRange) + ' km',
       charge: !s.charging ? '未连接' : s.battery >= s.target ? '已达充电上限' :
@@ -285,6 +306,7 @@
         const progress = (value - input.min) / (input.max - input.min);
         input.style.setProperty('--progress', progress * 100 + '%');
       }
+      if (input.dataset.key === 'rpm') input.disabled = window.mib3Drive.electric(state, config);
       if (input.dataset.key === 'parking') input.disabled = !state.ignition || state.speed > 20;
       if (input.dataset.key === 'height') {
         for (const option of input.options) {
@@ -293,7 +315,8 @@
       }
     }
     for (const node of element.querySelectorAll('[data-read]')) {
-      node.textContent = data[node.dataset.read] + (node.dataset.unit || '');
+      const text = data[node.dataset.read] + (node.dataset.unit || '');
+      if (node.textContent !== text) node.textContent = text;
     }
     for (const field of element.querySelectorAll('[data-requires]')) {
       field.disabled = !state[field.dataset.requires];
@@ -329,19 +352,19 @@
     element.innerHTML = controls(config, rules);
     element.scrollTop = 0;
     window.mib3State = state;
-    paint(element, state, config);
+    function publish() {
+      paint(element, state, config);
+      frame.contentWindow.postMessage({ type: 'mib3-state', state }, location.origin);
+    }
+    const driveChanged = window.mib3Drive.mount(element, state, config, publish, options);
 
     function change(patch) {
-      let changed = false;
       for (const [key, value] of Object.entries(patch)) {
         if (rules[key]?.(value) && state[key] !== value) {
           apply(state, key, value, config);
-          changed = true;
+          driveChanged(key);
         }
       }
-      if (!changed) return;
-      paint(element, state, config);
-      frame.contentWindow.postMessage({ type: 'mib3-state', state }, location.origin);
     }
     element.addEventListener('input', event => {
       const input = event.target;

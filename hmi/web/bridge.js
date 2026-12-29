@@ -135,7 +135,35 @@ chunks.push([[], {
       if (activeProfile) change({ driveMode: activeProfile.label });
     };
 
-    // 仪表布局选择仅保存在本次会话，不提供实车附加显示内容
+    // 原厂按当前编辑的驾驶模式订阅各配置项，这里只提供个性化页使用的离线控件
+    const fields = load('jsdh');
+    const IndividualSetting = load('reEW').k;
+    const values = new Map();
+    const options = new Map([
+      [fields.d.individual, ['efficient', 'automatic', 'sportive']],
+      [fields.i.individual, ['comfortable', 'automatic', 'sportive']]
+    ]);
+    if (equipment.suspension) {
+      options.set(fields.b.individual, ['comfortable', 'automatic', 'sportive']);
+    }
+    DriveSelect.prototype.initIndividualSetting = function (name, mode, labels) {
+      if (!equipment.drive || mode !== modes.Individual || !options.has(name)) {
+        return of(new IndividualSetting());
+      }
+      const value = new BehaviorSubject('automatic');
+      values.set(name, value);
+      return value.pipe(map(switchValue => new IndividualSetting({
+        name, id: name, switchValue, switchValueConfiguration: options.get(name)
+      }, labels)));
+    };
+    DriveSelect.prototype.updateIndividualSetting = function (control, value) {
+      if (options.get(control.name)?.includes(value)) {
+        values.get(control.name).next(value);
+        this.updateActiveProfile({ name: modes.Individual });
+      }
+    };
+
+    // 原厂仪表各布局使用不同的附加显示槽位，选项和选中值在当前会话独立保存
     const Display = load('jqpA').a;
     const skin = load('dBW1').b;
     const layouts = { 经典: skin.Classic, 'S 性能': skin.StackS, 动态: skin.Radius };
@@ -146,6 +174,37 @@ chunks.push([[], {
         configuration: equipment.cockpit ? Object.values(layouts) : []
       })));
       this.autoSkinSwitchVc$ = of({ available: false });
+      if (!equipment.cockpit) return;
+
+      const content = load('dBW1').a;
+      const classic = [content.BlankLine, content.ConsumptionData, content.AverageSpeed,
+        content.DrivingTime, content.Distance, content.Date];
+      const sport = [content.Date, content.ConsumptionData, content.ShortTermData, content.LongTermData];
+      if (config.power !== 'ev') sport.unshift(content.EngineData);
+      if (equipment.tpms) sport.push(content.TyrePressureMonitor);
+      const configs = [];
+      const register = (name, stream, additionalContent, slots) => {
+        const settings = { name, additionalContent };
+        stream.next(settings);
+        configs.push(settings);
+        for (const slot of slots) {
+          const id = 'additionalContent' + slot;
+          this.icAdditionContentMap[id] = new BehaviorSubject({
+            id, name: id, activeContent: additionalContent[0]
+          });
+        }
+      };
+      register('configuration1', this.contConfigClassic$$, classic, [0, 2, 5]);
+      register('configuration3', this.contConfigSport$$, sport, [4]);
+      if (config.power === 'phev') {
+        register('configuration2', this.contConfigPhev$$,
+          [content.Tachometer, content.Powermeter, content.PowermeterAndTachometer], [1, 6]);
+      }
+      this.icContentConfig$$.next(configs);
+    };
+    Display.prototype.updateAdditionalContent = function (item, value) {
+      const slot = this.icAdditionContentMap[item.id];
+      slot.next({ ...slot.value, activeContent: value });
     };
     Display.prototype.updateVirtualCockPitControls = function (control, value) {
       const cockpit = Object.keys(layouts).find(label => layouts[label] === value);

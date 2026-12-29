@@ -18,11 +18,17 @@ VIEWER = {
     "_sim/viewer.css": WEB / "viewer.css",
     "_sim/simulation.css": WEB / "simulation.css",
     "_sim/profiles.js": WEB / "profiles.js",
+    "_sim/drive.js": WEB / "drive.js",
     "_sim/simulation.js": WEB / "simulation.js",
+    "_sim/media-tags.js": WEB / "media-tags.js",
+    "_sim/media.js": WEB / "media.js",
+    "_sim/media.css": WEB / "media.css",
+    "_sim/native-media.js": WEB / "native-media.js",
     "_sim/viewer.js": WEB / "viewer.js",
     "_sim/vehicle.js": WEB / "vehicle.js",
     "_sim/cabin.js": WEB / "cabin.js",
     "_sim/maintenance.js": WEB / "maintenance.js",
+    "_sim/local-sources.js": WEB / "local-sources.js",
     "_sim/bridge.js": WEB / "bridge.js",
 }
 # 避免 Windows 文件关联设置把 JavaScript 返回为 text/plain
@@ -68,6 +74,8 @@ def prepare_entry(firmware: Firmware) -> bytes:
         b'<script src="/_sim/vehicle.js"></script>'
         b'<script src="/_sim/cabin.js"></script>'
         b'<script src="/_sim/maintenance.js"></script>'
+        b'<script src="/_sim/local-sources.js"></script>'
+        b'<script src="/_sim/native-media.js"></script>'
         b'<script src="/_sim/bridge.js"></script>'
     )
     return page.replace(b"</head>", scripts + b"</head>", 1)
@@ -157,6 +165,9 @@ class HmiHandler(BaseHTTPRequestHandler):
         if host != f"127.0.0.1:{port}" and not (port == 80 and host == "127.0.0.1"):
             return self.send_error(403)
         raw_path = self.path.partition("?")[0]
+        # 4420 帮助弹窗的关闭图标多拼接了一个斜杠，仅校正该原厂请求
+        if raw_path == "/icons//titelline/E9F6_navigation_cancel.webp":
+            raw_path = "/icons/titelline/E9F6_navigation_cancel.webp"
         name = unquote(raw_path[1:])
         if (
             not raw_path.startswith("/")

@@ -1,6 +1,133 @@
-// 仅为原厂设置和服务页提供会话内的示例值，不接入车辆或重置真实保养记录
+// 为原厂设置和服务页提供当前 GUI 版本与会话内的示例值，不接入车辆
 window.installMaintenance = function ({ load, of, BehaviorSubject, config, map }) {
   const has = config.equipment;
+
+  // 只切换本次预览的 MMI 文字，语音、仪表和桌面控制面板保持原样
+  const language = load('rKuh').c.prototype;
+  const locales = load('UlaD').a;
+  language.subscribeToVisibleLanguages = function () {
+    this.visibleGuiLanguages$$.next([
+      locales.Chinese, locales.EnglishGB, locales.German, locales.Japanese
+    ]);
+  };
+  language.updateLanguage = async function (code) {
+    if (!this.visibleGuiLanguages$$.value.includes(code) || this.languageChangePending$$.value) return;
+    this.languageChangePending$$.next(true);
+    try {
+      await this.i18nService.changeLanguage(code);
+      this.guiLanguageComponent$$.next({ currentLanguage: code, requestedLanguage: code });
+      this.guiLanguageChanged$$.next(code);
+    } catch (error) {
+      this.logger.error('无法载入本机 MMI 语言资源', code, error);
+    } finally {
+      this.languageChangePending$$.next(false);
+    }
+  };
+
+  // 原厂主界面启动时已加载自身版本清单，仅读取 GUI 构建号，不拼造整机软件或硬件信息
+  const ReplaySubject = load('QQZH').a;
+  const versions = new ReplaySubject(1);
+  const info = load('R+4K').a.prototype;
+  const setVersions = info.setVersionsJson;
+  const system = load('pgjS');
+  info.setVersionsJson = function (metadata) {
+    setVersions.call(this, metadata);
+    versions.next({
+      data: [{ name: system.r.HMI, context: system.q.General, value: 'GUI ' + metadata.gitRevision }]
+    });
+  };
+  function resource(client, name, value) {
+    Object.defineProperty(client.prototype, name, { configurable: true, value });
+  }
+  resource(system.m, 'versionInformations', {
+    isPresent: () => of(true),
+    retrieveVersionInformationObjects: () => versions.asObservable()
+  });
+
+  // 固件的显示服务将亮度引用拼作 brighness，设置只作用于离线 MMI 画布
+  const display = load('mwKg').d;
+  const brightness = new BehaviorSubject({
+    id: 'mmiBrightness', minValue: 0, maxValue: 10, currentValue: 10
+  });
+  resource(display, 'settings', {
+    retrieveSettingObjects: () => of({
+      data: [{ name: 'display_1', brighness: { id: brightness.value.id } }]
+    })
+  });
+  resource(display, 'valuecontrols', {
+    retrieveValueControlObject: () => brightness.asObservable(),
+    updateValueControlObject(id, { currentValue }) {
+      brightness.next({ ...brightness.value, currentValue });
+      document.body.style.filter = 'brightness(' + (0.5 + currentValue / 20) + ')';
+      return of(id);
+    }
+  });
+
+  // 桌面预览只模拟触控声音的开关和档位，不播放声音或改变宿主音量
+  const feedback = load('h0W1');
+  const acoustic = new BehaviorSubject({
+    id: 'acoustic', name: feedback.b.ACOUSTIC, status: feedback.c.ON, intensity: feedback.a.MEDIUM
+  });
+  resource(load('zf0A').a, 'intensities', {
+    retrieveIntensityObjects: () => new BehaviorSubject({ data: [acoustic.value] }),
+    retrieveIntensityObject: () => acoustic.asObservable(),
+    updateIntensityObject(id, patch) {
+      acoustic.next({ ...acoustic.value, ...patch });
+      return of(id);
+    }
+  });
+
+  // 仅模拟均衡器和声场的参数，原厂页面进入时的取消静音请求不下发
+  const soundClient = load('F5Gd').b;
+  const sound = load('c4K9');
+  const purpose = sound.g;
+  const level = sound.d;
+  const available = () => of(true);
+  function slider(id, minValueX = -9, maxValueX = 9) {
+    return { id, purpose: id, nature: sound.e.INTERVAL1D, minValueX, maxValueX, valueX: 0 };
+  }
+  function choices(id, possibleDiscreteValues) {
+    return {
+      id, purpose: id, nature: sound.e.DISCRETEVALUES,
+      possibleDiscreteValues, discreteValue: possibleDiscreteValues[0]
+    };
+  }
+  const equalizer = new BehaviorSubject([
+    slider(purpose.BASS), slider(purpose.TREBLE), slider(purpose.SUBWOOFER),
+    slider(purpose.BALANCE), slider(purpose.FADER), slider(purpose.SURROUND, 0, 9),
+    slider(purpose.GALA, 0, 7),
+    choices(purpose.THREED, [level.OFF, level.LOW, level.MID, level.HIGH]),
+    choices(purpose.SOUNDFOKUS, [level.POSITION1, level.POSITION2, level.POSITION3, level.POSITION4])
+  ]);
+  resource(soundClient, 'settings', {
+    isPresent: available,
+    retrieveSettingObjects: () => equalizer.pipe(map(data => ({ data }))),
+    updateSettingObject(id, patch) {
+      equalizer.next(equalizer.value.map(item => item.id === id ? { ...item, ...patch } : item));
+      return of(id);
+    }
+  });
+  resource(soundClient, 'status', {
+    isPresent: available,
+    retrieveStatusObjects: () => of({ data: [{ status: sound.h.AVAILABLE }] })
+  });
+  load('v5YV').e.prototype.unmute = function () {};
+
+  // 只保存 FM 交通广播的接收偏好，没有电台播放或实际播报
+  const radioClient = load('5vJn').j;
+  const radio = load('UhB2');
+  const traffic = new BehaviorSubject({
+    type: radio.c.TRAFFICANNOUNCEMENTS, id: 'fmTraffic', active: false,
+    possibleSubTypes: [radio.b.FmTa], enabledSubTypes: []
+  });
+  resource(radioClient, 'announcements', {
+    isPresent: available,
+    retrieveAnnouncementObjects: () => traffic.pipe(map(item => ({ data: [item] }))),
+    updateAnnouncementObject(id, { enabledSubTypes }) {
+      traffic.next({ ...traffic.value, enabledSubTypes });
+      return of(id);
+    }
+  });
 
   if (has.maintenance) {
     const status = load('E8S/').a;
