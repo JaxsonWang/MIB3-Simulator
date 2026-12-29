@@ -1,0 +1,26 @@
+name: CLI smoke test
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+      - name: Check synthetic package layout
+        shell: bash
+        run: |
+          mkdir -p "sample package/Data/MMX3.kernel_domuli_example" "sample package/Meta"
+          python mib3.py inspect "sample package" | grep -F "MMX3.kernel_domuli_example"
+          if python mib3.py inspect "sample package/Data"; then
+            exit 1
+          fi
