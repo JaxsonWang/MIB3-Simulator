@@ -87,6 +87,7 @@ def main() -> int:
     hmi.add_argument("root", type=Path, nargs="?", help="包含 Data 和 Meta 的目录，省略时弹窗选择")
     hmi.add_argument("--slot", help="选择升级包中的 IVI 槽位")
     hmi.add_argument("--port", type=int, default=0, help="本机 HTTP 端口，默认自动选择")
+    hmi.add_argument("--aed", action="store_true", help="直接打开离线 AED 页，不启动虚拟机")
     hmi.add_argument("--no-browser", action="store_true", help="只打印访问地址，不自动打开浏览器")
     audit = commands.add_parser("audit", help="离线遍历原厂车型和菜单，保存截图与报告")
     audit.add_argument("root", type=Path, help="包含 Data 和 Meta 的升级包根目录")
@@ -98,11 +99,43 @@ def main() -> int:
     audit.add_argument("--max-depth", type=int, default=5, choices=range(1, 9), help="菜单遍历深度，默认 5")
     audit.add_argument("--browser", choices=("chrome", "msedge", "chromium"), default="chrome",
                        help="使用已安装的 Chrome、Edge 或 Playwright Chromium")
+    run = commands.add_parser("run", help="离线限时试启动原厂内核和初始内存盘")
+    run.add_argument("root", type=Path)
+    run.add_argument("--domain", choices=("domuli", "dom0sl"), default=None)
+    run.add_argument("--variant", choices=("9", "11", "12", "13"), default="11")
+    run.add_argument("--seconds", type=int, default=5, help="运行秒数（1 到 300）")
+    run.add_argument("--binary", type=Path, help="qemu-system-aarch64 可执行文件")
+    run.add_argument("--xen", action="store_true", help="通过固件 Xen 试启动 dom0sl")
+    run.add_argument("--verbose", action="store_true", help="显示 Xen 串口日志（最多 1 MiB）")
+    run.add_argument("--dual", action="store_true", help="同时引导 Xen、Dom0 与 IVI，连接只读 IVI 根镜像")
     args = parser.parse_args()
+    if args.command == "run":
+        args.xen = args.xen or args.dual
+        if args.xen and args.domain == "domuli":
+            parser.error("--xen 只支持 dom0sl")
+        if args.verbose and not args.xen:
+            parser.error("--verbose 需要 --xen")
+        args.domain = args.domain or ("dom0sl" if args.xen else "domuli")
+
 
     try:
         if args.command == "inspect":
             inspect_package(args.root)
+        elif args.command == "run":
+            from boot import run_vm
+            if not 1 <= args.seconds <= 300:
+                raise ValueError("运行时间必须在 1 到 300 秒之间")
+            binary = args.binary or shutil.which("qemu-system-aarch64")
+            if not binary:
+                raise ValueError("请用 --binary 指定 QEMU 路径")
+            binary = Path(binary).resolve(strict=True)
+            if binary.suffix.lower() == ".cmd":
+                # 本机 MSYS2 入口，直接管理 QEMU 子进程，避免退出时遗留虚拟机
+                binary = (binary.parent.parent / "msys64/ucrt64/bin/qemu-system-aarch64.exe").resolve(strict=True)
+            if args.xen:
+                from xen_boot import xen_boot
+                return xen_boot(args.root, binary, args.variant, args.seconds, args.verbose, args.dual)
+            return run_vm(args.root, binary, args.domain, args.variant, args.seconds)
         elif args.command == "qemu":
             check_qemu(args.binary)
         elif args.command == "audit":
@@ -114,8 +147,8 @@ def main() -> int:
         else:
             from hmi.server import run_hmi
 
-            run_hmi(args.root, args.slot, args.port, not args.no_browser)
-    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+            run_hmi(args.root, args.slot, args.port, not args.no_browser, aed=args.aed)
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
         action = "启动失败" if args.command == "hmi" else "检查失败"
         print(f"{action}，{error}", file=sys.stderr)
         return 1

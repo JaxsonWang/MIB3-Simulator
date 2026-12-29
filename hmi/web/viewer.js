@@ -172,6 +172,11 @@
   });
 
   // 此版固件会提前创建主屏图块，只有 startupComplete$ 发出后才挂载状态栏组件
+  const aed = byId('aed-open');
+  aed.addEventListener('click', () => {
+    if (activePane) dismiss();
+    frame.contentWindow.openAed?.();
+  });
   const observer = new MutationObserver(checkHome);
   function checkHome() {
     const page = frame.contentDocument;
@@ -181,6 +186,8 @@
     byId('loading').hidden = true;
     byId('running').textContent = '离线运行';
     byId('running').className = 'ready';
+    aed.disabled = false;
+    if (new URLSearchParams(location.search).get('aed') === '1') frame.contentWindow.openAed?.();
   }
   const note = byId('offline-note');
   function showNote(message) {
@@ -249,6 +256,7 @@
     showNote('');
     observer.disconnect();
     clearTimeout(loadingTimer);
+    aed.disabled = true;
     byId('running').className = '';
     byId('running').textContent = '正在启动';
     byId('loading').hidden = false;

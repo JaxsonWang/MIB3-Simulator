@@ -37,6 +37,9 @@ VIEWER = {
     "_sim/maintenance.js": WEB / "maintenance.js",
     "_sim/local-sources.js": WEB / "local-sources.js",
     "_sim/bridge.js": WEB / "bridge.js",
+    "_sim/aed.js": WEB / "aed.js",
+    "_sim/aed.css": WEB / "aed.css",
+    "_sim/aed-icons.png": WEB / "aed-icons.png",
 }
 # 避免 Windows 文件关联设置把 JavaScript 返回为 text/plain
 CONTENT_TYPES = {
@@ -85,6 +88,8 @@ def prepare_entry(firmware: Firmware) -> bytes:
         b'<script src="/_sim/native-media.js"></script>'
         b'<link rel="stylesheet" href="/_sim/native-phone.css">'
         b'<script src="/_sim/native-phone.js"></script>'
+        b'<link rel="stylesheet" href="/_sim/aed.css">'
+        b'<script src="/_sim/aed.js"></script>'
         b'<script src="/_sim/bridge.js"></script>'
     )
     return page.replace(b"</head>", scripts + b"</head>", 1)
@@ -328,7 +333,7 @@ def choose_directory() -> Path | None:
     return Path(path) if path else None
 
 
-def run_hmi(root: Path | None, slot: str | None, port: int, open_browser: bool) -> None:
+def run_hmi(root: Path | None, slot: str | None, port: int, open_browser: bool, *, aed: bool = False) -> None:
     """只读打开一份用户固件，进程退出时释放 HTTP 端口和镜像句柄"""
     # IVI 镜像可能超过 2 GiB，32 位解释器无法完整映射
     if sys.maxsize <= 2**31 - 1:
@@ -344,6 +349,8 @@ def run_hmi(root: Path | None, slot: str | None, port: int, open_browser: bool) 
         print(f"组件版本 {firmware.release}，槽位 {firmware.slot}，共 {firmware.count} 个文件", flush=True)
         with HmiServer(firmware, port, preferences_path=preferences.preferences_path()) as server:
             url = f"http://127.0.0.1:{server.server_port}/"
+            if aed:
+                url += "?aed=1"
             print(f"离线 HMI 已就绪，按 Ctrl+C 退出\n{url}", flush=True)
             if open_browser and not webbrowser.open_new_tab(url):
                 print("无法自动打开浏览器，请复制上方地址到 Chrome 或 Edge", file=sys.stderr)
