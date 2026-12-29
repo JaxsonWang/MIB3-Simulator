@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="/_sim/viewer.css">
   <link rel="stylesheet" href="/_sim/simulation.css">
   <link rel="stylesheet" href="/_sim/media.css">
+  <link rel="stylesheet" href="/_sim/phone.css">
+  <link rel="stylesheet" href="/_sim/garage.css">
 </head>
 <body>
   <header class="toolbar">
@@ -34,6 +36,11 @@
           <path d="M9 18V5l12-2v13M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/>
         </svg>本地音乐
       </button>
+      <button type="button" data-pane="phone" aria-controls="phone" aria-pressed="false" title="虚拟手机">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 5h4m-3 14h2"/>
+        </svg>虚拟手机
+      </button>
       <button id="fullscreen" type="button" aria-label="全屏显示 MMI" title="全屏显示 MMI">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg>
       </button>
@@ -44,6 +51,7 @@
       <div id="stage">
         <iframe id="mmi" width="1540" height="720" title="MMI 离线主屏"></iframe>
         <output id="offline-note" hidden></output>
+        <div id="phone-overlay" hidden></div>
         <div id="loading">
           <output>正在载入 MMI 主屏…</output>
           <button id="retry" type="button" hidden>重新载入</button>
@@ -66,6 +74,26 @@
       </div>
       <form id="configuration">
         <div class="profile-scroll">
+          <section id="garage" aria-label="车辆档案" hidden>
+            <div class="garage-heading">
+              <label for="garage-current">车辆档案</label>
+              <output id="garage-status" role="status"></output>
+            </div>
+            <fieldset id="garage-controls">
+              <div class="garage-select">
+                <select id="garage-current"></select>
+                <button type="button" id="garage-new">另存为</button>
+              </div>
+              <div class="garage-actions">
+                <button type="button" id="garage-rename">重命名</button>
+                <button type="button" id="garage-import">导入</button>
+                <button type="button" id="garage-export">导出</button>
+                <button type="button" id="garage-delete">删除</button>
+                <input id="garage-file" type="file" accept=".json,application/json" hidden>
+              </div>
+            </fieldset>
+            <p id="garage-message" role="alert" hidden></p>
+          </section>
           <fieldset id="modes" class="choices" aria-label="模拟模式">
             <label><input type="radio" name="mode" value="full" checked>全功能预览</label>
             <label><input type="radio" name="mode" value="model">车型模式</label>
@@ -113,6 +141,7 @@
         </div>
       </form>
       <div id="simulation" hidden></div>
+      <section id="phone" aria-label="虚拟手机" hidden></section>
       <section id="music" aria-label="本地音乐" hidden>
         <audio id="music-audio" preload="metadata"></audio>
         <input id="music-files" type="file" accept="audio/*,.mp3,.flac,.wav,.ogg,.m4a,.opus,.aac" multiple hidden>
@@ -165,11 +194,25 @@
       </section>
     </aside>
   </main>
+  <dialog id="garage-dialog" aria-labelledby="garage-title">
+    <form method="dialog">
+      <h2 id="garage-title"></h2>
+      <label for="garage-name">档案名称</label>
+      <input id="garage-name" type="text" maxlength="32" required autocomplete="off">
+      <p class="note" id="garage-description"></p>
+      <div>
+        <button type="button" id="garage-cancel">取消</button>
+        <button type="submit" id="garage-confirm">保存</button>
+      </div>
+    </form>
+  </dialog>
   <script src="/_sim/profiles.js"></script>
+  <script src="/_sim/garage.js"></script>
   <script src="/_sim/drive.js"></script>
   <script src="/_sim/simulation.js"></script>
   <script src="/_sim/media-tags.js"></script>
   <script src="/_sim/media.js"></script>
+  <script src="/_sim/phone.js"></script>
   <script src="/_sim/viewer.js"></script>
 </body>
 </html>

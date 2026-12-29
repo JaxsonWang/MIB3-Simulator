@@ -11,6 +11,7 @@
   let tracks = [];
   let current = null;
   let source = '';
+  let interrupted = '';
   let error = '';
   let serial = 0;
   let pickingFor = null;
@@ -87,7 +88,25 @@
     publish();
   }
 
+  // 仅恢复本次通话暂停的同一音源，用户手动控制、清空或换曲会取消恢复
+  function interrupt() {
+    interrupted = state().playing ? source : '';
+    if (interrupted) audio.pause();
+  }
+
+  function resume() {
+    const previous = interrupted;
+    interrupted = '';
+    if (previous && previous === source && audio.paused && !audio.error && !audio.ended) play();
+  }
+
+  function pause() {
+    interrupted = '';
+    audio.pause();
+  }
+
   async function play() {
+    interrupted = '';
     if (!current) return;
     if (audio.error) audio.load();
     const requested = source;
@@ -102,7 +121,7 @@
   }
 
   function load(item, autoPlay) {
-    audio.pause();
+    pause();
     if (source) URL.revokeObjectURL(source);
     current = item;
     error = '';
@@ -223,10 +242,11 @@
       notify(state());
       return () => listeners.delete(notify);
     },
-    select, play, pause: () => audio.pause(), toggle: () => audio.paused ? play() : audio.pause(),
+    select, play, pause, interrupt, resume, toggle: () => audio.paused ? play() : pause(),
     previous: () => move(-1), next: () => move(1), pick: () => files.click(),
     seek(seconds) {
       if (Number.isFinite(seconds) && Number.isFinite(audio.duration)) {
+        interrupted = '';
         audio.currentTime = Math.min(audio.duration, Math.max(0, seconds));
         publish();
       }
@@ -262,7 +282,7 @@
     publish();
   });
   window.addEventListener('pagehide', event => {
-    if (event.persisted) audio.pause();
+    if (event.persisted) pause();
     else {
       listeners.clear();
       clear();

@@ -1,0 +1,43 @@
+/* 档案与当前车型编辑同处侧栏，窄屏下名称由选择框截断 */
+#garage {
+  margin-bottom: 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.garage-heading, .garage-select, .garage-actions, #garage-dialog form > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.garage-heading { justify-content: space-between; margin-bottom: 8px; color: #cad1dc; }
+#garage-status { color: var(--muted); font-size: 12px; }
+#garage-controls { margin: 0; padding: 0; border: 0; min-width: 0; }
+#garage-current, #garage-name {
+  min-width: 0;
+  height: 37px;
+  background: var(--field);
+  border: 1px solid #363c46;
+  border-radius: 7px;
+  padding: 0 10px;
+}
+#garage-current { flex: 1; text-overflow: ellipsis; }
+#garage-new { padding: 8px 12px; border: 1px solid #3d5267; color: var(--accent); }
+.garage-actions { margin-top: 5px; gap: 3px; }
+.garage-actions button { padding: 6px 9px; color: #c1cfdd; font-size: 12px; }
+#garage-delete { margin-left: auto; }
+#garage-delete:enabled:hover { color: #ffab9c; background: #3b2426; }
+#garage-message { margin: 5px 0 0; font-size: 12px; color: #ffca8e; overflow-wrap: anywhere; }
+#garage-dialog {
+  width: min(360px, 92vw);
+  border: 1px solid #414956;
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  padding: 22px;
+}
+#garage-dialog::backdrop { background: #0009; }
+#garage-title { font-size: 17px; margin: 0 0 18px; }
+#garage-name { display: block; margin-top: 6px; width: 100%; }
+#garage-dialog form > div { margin-top: 20px; justify-content: flex-end; }
+#garage-dialog button { padding: 8px 18px; }
+#garage-confirm { color: #0d2236; background: var(--accent); font-weight: 600; }

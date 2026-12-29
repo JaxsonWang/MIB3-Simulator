@@ -10,6 +10,7 @@ from pathlib import Path
 from threading import Lock
 from urllib.parse import unquote
 
+from . import preferences
 from .firmware import Firmware
 
 WEB = Path(__file__).with_name("web")
@@ -18,6 +19,12 @@ VIEWER = {
     "_sim/viewer.css": WEB / "viewer.css",
     "_sim/simulation.css": WEB / "simulation.css",
     "_sim/profiles.js": WEB / "profiles.js",
+    "_sim/garage.js": WEB / "garage.js",
+    "_sim/garage.css": WEB / "garage.css",
+    "_sim/phone.js": WEB / "phone.js",
+    "_sim/phone.css": WEB / "phone.css",
+    "_sim/native-phone.js": WEB / "native-phone.js",
+    "_sim/native-phone.css": WEB / "native-phone.css",
     "_sim/drive.js": WEB / "drive.js",
     "_sim/simulation.js": WEB / "simulation.js",
     "_sim/media-tags.js": WEB / "media-tags.js",
@@ -76,6 +83,8 @@ def prepare_entry(firmware: Firmware) -> bytes:
         b'<script src="/_sim/maintenance.js"></script>'
         b'<script src="/_sim/local-sources.js"></script>'
         b'<script src="/_sim/native-media.js"></script>'
+        b'<link rel="stylesheet" href="/_sim/native-phone.css">'
+        b'<script src="/_sim/native-phone.js"></script>'
         b'<script src="/_sim/bridge.js"></script>'
     )
     return page.replace(b"</head>", scripts + b"</head>", 1)
@@ -102,7 +111,8 @@ class HmiServer(ThreadingHTTPServer):
     request_queue_size = 128
     daemon_threads = False
 
-    def __init__(self, firmware: Firmware, port: int):
+    def __init__(self, firmware: Firmware, port: int, *, preferences_path: Path | None = None):
+        self.preferences_path = preferences_path
         self.firmware = firmware
         self.entry = prepare_entry(firmware)
         self._clients = set()
@@ -156,14 +166,78 @@ class HmiHandler(BaseHTTPRequestHandler):
         path = getattr(self, "path", "").partition("?")[0]
         print(f"{(format % args)[:160]!r} {path[:200]!r}", file=sys.stderr)
 
+    def _valid_host(self):
+        port = self.server.server_port
+        host = self.headers.get("Host")
+        return host == f"127.0.0.1:{port}" or (port == 80 and host == "127.0.0.1")
+
+    def _garage_reply(self, code, doc):
+        body = json.dumps(doc, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("Cache-Control", "no-store")
+        if self.command == "POST":
+            self.close_connection = True
+            self.send_header("Connection", "close")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _garage(self):
+        port = self.server.server_port
+        host = "127.0.0.1" if port == 80 else f"127.0.0.1:{port}"
+        origin = self.headers.get("Origin")
+        write = self.command == "POST"
+        foreign = self.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none")
+        if foreign or ((write or origin) and origin != "http://" + host):
+            return self._garage_reply(403, {"error": "只接受本机模拟器页面的请求"})
+        path = self.server.preferences_path
+        try:
+            if not write:
+                return self._garage_reply(200, preferences.read(path))
+            if path is None:
+                return self._garage_reply(403, {"error": "验收模式不保存档案"})
+            if self.headers.get_content_type() != "application/json":
+                return self._garage_reply(415, {"error": "请使用 JSON 格式"})
+            lengths = self.headers.get_all("Content-Length", [])
+            if ("Transfer-Encoding" in self.headers or len(lengths) != 1
+                    or not re.fullmatch("[0-9]{1,10}", lengths[0])):
+                return self._garage_reply(400, {"error": "请求长度无效"})
+            size = int(lengths[0])
+            if size > preferences.LIMIT:
+                return self._garage_reply(413, {"error": "车辆档案超过 64 KiB"})
+            body = self.rfile.read(size)
+            if len(body) != size:
+                return self._garage_reply(400, {"error": "档案未完整接收"})
+            result = preferences.save(path, preferences.decode(body))
+        except preferences.Conflict as error:
+            return self._garage_reply(409, {"error": str(error)})
+        except ValueError as error:
+            return self._garage_reply(400, {"error": str(error)})
+        except OSError as error:
+            self.log_error("档案读写失败 (%s)", type(error).__name__)
+            return self._garage_reply(500, {"error": "无法读写本地车辆档案"})
+        return self._garage_reply(200, result)
+
+    def do_POST(self):
+        if not self._valid_host():
+            return self.send_error(403)
+        if self.path != "/_sim/garage.json":
+            return self.send_error(404)
+        self._garage()
+
     def do_HEAD(self):
         self.do_GET()
 
     def do_GET(self):
         port = self.server.server_port
-        host = self.headers.get("Host")
-        if host != f"127.0.0.1:{port}" and not (port == 80 and host == "127.0.0.1"):
+        if not self._valid_host():
             return self.send_error(403)
+        if self.path == "/_sim/garage.json":
+            return self._garage()
         raw_path = self.path.partition("?")[0]
         # 4420 帮助弹窗的关闭图标多拼接了一个斜杠，仅校正该原厂请求
         if raw_path == "/icons//titelline/E9F6_navigation_cancel.webp":
@@ -268,7 +342,7 @@ def run_hmi(root: Path | None, slot: str | None, port: int, open_browser: bool) 
     print("正在读取升级包中的 HMI 资源目录…", flush=True)
     with Firmware(root, slot) as firmware:
         print(f"组件版本 {firmware.release}，槽位 {firmware.slot}，共 {firmware.count} 个文件", flush=True)
-        with HmiServer(firmware, port) as server:
+        with HmiServer(firmware, port, preferences_path=preferences.preferences_path()) as server:
             url = f"http://127.0.0.1:{server.server_port}/"
             print(f"离线 HMI 已就绪，按 Ctrl+C 退出\n{url}", flush=True)
             if open_browser and not webbrowser.open_new_tab(url):

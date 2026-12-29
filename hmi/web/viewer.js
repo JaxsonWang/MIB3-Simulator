@@ -13,6 +13,15 @@
   let draft = profile.preset();
   let loadingTimer;
   let activePane = null;
+  const garage = window.createGarage({
+    models,
+    readDraft: () => structuredClone(draft),
+    isDirty: () => !byId('apply').disabled,
+    activate(entry) {
+      draft = structuredClone(entry.config);
+      launch(entry);
+    }
+  });
 
   function showPane(name) {
     activePane = name;
@@ -37,7 +46,7 @@
   byId('close').addEventListener('click', dismiss);
   byId('backdrop').addEventListener('click', dismiss);
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !document.fullscreenElement) dismiss();
+    if (event.key === 'Escape' && !document.fullscreenElement && !byId('garage-dialog').open) dismiss();
   });
   narrow.addEventListener('change', () => showPane(narrow.matches ? null : 'configuration'));
   showPane(narrow.matches ? null : 'configuration');
@@ -90,7 +99,7 @@
     byId('mode-hint').textContent = {
       full: '开启可组合的装备，可切换动力和监视器查看互斥菜单',
       model: '按车型分组模拟装备，紧凑车型精简配置，高阶车型增加座椅舒适功能和悬架，仅供演示',
-      custom: '从当前配置开始调整，所有改动仅在本次离线会话生效'
+      custom: '从当前配置开始调整装备，应用后生效'
     }[mode];
     byId('power-hint').textContent = {
       ice: '燃油模式支持节能辅助',
@@ -136,6 +145,10 @@
 
   window.addEventListener('message', event => {
     if (event.origin !== location.origin || event.source !== frame.contentWindow) return;
+    if (event.data?.type === 'mib3-preferences') {
+      garage.update('mmi', event.data.patch);
+      return;
+    }
     if (event.data?.type !== 'mib3-catalog' || !Array.isArray(event.data.models)) return;
     const items = event.data.models;
     if (!items.some(item => item.id === profile.initial.id)) return;
@@ -148,6 +161,12 @@
     options.sort((a, b) => a.text.localeCompare(b.text, 'zh-CN', { numeric: true }));
     byId('model').replaceChildren(...options);
     byId('model').disabled = false;
+    const saved = garage.connect();
+    if (saved) {
+      draft = structuredClone(saved.config);
+      launch(saved);
+      return;
+    }
     describeApplied();
     redraw();
   });
@@ -226,7 +245,7 @@
     checkHome();
   }
 
-  function launch(config = draft) {
+  function launch({ config, vehicle, mmi }) {
     showNote('');
     observer.disconnect();
     clearTimeout(loadingTimer);
@@ -241,7 +260,8 @@
     frame = next;
     frame.addEventListener('load', frameLoaded);
     window.mib3Config = { ...config, equipment: { ...config.equipment } };
-    window.mountSimulation(byId('simulation'), window.mib3Config);
+    window.mib3Preferences = structuredClone(mmi);
+    window.mountSimulation(byId('simulation'), window.mib3Config, vehicle, garage.vehicle);
     describeApplied();
     redraw();
     if (narrow.matches) showPane(null);
@@ -254,12 +274,12 @@
   }
   menu.addEventListener('submit', event => {
     event.preventDefault();
-    launch();
+    garage.apply(structuredClone(draft));
   });
-  byId('retry').addEventListener('click', () => launch(window.mib3Config));
-  byId('defaults').addEventListener('click', () => {
-    draft = profile.preset();
-    launch();
-  });
-  launch();
+  byId('retry').addEventListener('click', () => launch({
+    ...garage.current(), config: window.mib3Config
+  }));
+  byId('defaults').addEventListener('click', () => garage.apply(profile.preset(), true));
+  // 首次仅加载已知车型以取得固件目录，通过核验后才启用磁盘档案
+  garage.read().then(() => launch({ config: draft, vehicle: {}, mmi: {} }));
 })();

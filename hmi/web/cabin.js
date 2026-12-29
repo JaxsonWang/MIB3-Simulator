@@ -1,5 +1,5 @@
 // Audi GUI 39.20 的车内服务，在当前预览会话中使用同源面板和原厂控件共享的状态
-window.installCabin = function ({ load, of, BehaviorSubject, config, signal, change, map }) {
+window.installCabin = function ({ load, of, BehaviorSubject, config, signal, change, map, preferences, remember }) {
   const equipment = config.equipment;
   const hasSeats = equipment.heat || equipment.vent || equipment.massage;
   if (!equipment.climate && !hasSeats && !equipment.ambient) return;
@@ -203,7 +203,16 @@ window.installCabin = function ({ load, of, BehaviorSubject, config, signal, cha
     id: String(nameID), nameID, name: labels[nameID], brightness: { id: 'ambientBrightness' }
   }));
   const individual = profiles.find(profile => profile.nameID === 1);
-  const active = new BehaviorSubject(individual);
+  const selected = profiles.find(profile => profile.nameID === preferences.ambientProfile);
+  const active = new BehaviorSubject(selected || individual);
+  // 颜色由模拟面板和 MMI 共用，手动选色时回到可编辑的个性化预设
+  const colorsChanged = combine(signal('ambientColor'), signal('ambientContour'));
+  let initialized = false;
+  const subscription = colorsChanged.subscribe(() => {
+    if (initialized) active.next(individual);
+    initialized = true;
+  });
+  window.addEventListener('pagehide', () => subscription.unsubscribe(), { once: true });
   const areas = {
     contour_brightness: 'ambientContourBrightness',
     surface_brightness: 'ambientSurfaceBrightness'
@@ -275,7 +284,10 @@ window.installCabin = function ({ load, of, BehaviorSubject, config, signal, cha
     this.individualSurfaceAvailable$ = of(true);
     this.individualContourAvailable$ = of(true);
   };
-  Lighting.updateActiveProfile = (setting, profile) => active.next(profile);
+  Lighting.updateActiveProfile = (setting, profile) => {
+    active.next(profile);
+    remember('ambientProfile', profile.nameID);
+  };
   Lighting.updateValueControl = function (item, currentValue) {
     if (item.id === 'ambientBrightness' || Object.values(areas).includes(item.id)) {
       change({ [item.id]: currentValue });

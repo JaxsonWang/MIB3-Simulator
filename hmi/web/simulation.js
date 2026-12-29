@@ -342,7 +342,7 @@
     }
   }
 
-  window.mountSimulation = function (element, config) {
+  window.mountSimulation = function (element, config, preferences, remember) {
     previous?.abort();
     previous = new AbortController();
     const options = { signal: previous.signal };
@@ -350,6 +350,10 @@
     const state = initialState(config);
     const rules = Object.create(null);
     element.innerHTML = controls(config, rules);
+    // 仅恢复当前装备支持的偏好，切换车辆时不携带行程和传感器快照
+    for (const [key, value] of Object.entries(preferences)) {
+      if (rules[key]?.(value)) state[key] = value;
+    }
     element.scrollTop = 0;
     window.mib3State = state;
     function publish() {
@@ -363,6 +367,7 @@
         if (rules[key]?.(value) && state[key] !== value) {
           apply(state, key, value, config);
           driveChanged(key);
+          remember(key, state[key]);
         }
       }
     }

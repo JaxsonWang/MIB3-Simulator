@@ -11,6 +11,11 @@ chunks.push([[], {
     const map = load('YtkY').a;
     const distinct = load('Ohay').a;
     const config = parent.mib3Config;
+    const preferences = structuredClone(parent.mib3Preferences);
+    function remember(key, value) {
+      preferences[key] = value;
+      parent.postMessage({ type: 'mib3-preferences', patch: { [key]: value } }, location.origin);
+    }
     const state = new BehaviorSubject({ ...parent.mib3State });
     const equipment = config.equipment;
     const signal = key => state.pipe(map(data => data[key]), distinct());
@@ -71,7 +76,8 @@ chunks.push([[], {
 
     const Language = load('rKuh').c;
     Language.prototype.subscribeToGuiComponent = function () {
-      this.guiLanguageComponent$$.next({ currentLanguage: 'zh_CN', requestedLanguage: 'zh_CN' });
+      const locale = preferences.language || 'zh_CN';
+      this.guiLanguageComponent$$.next({ currentLanguage: locale, requestedLanguage: locale });
     };
 
     // 没有车上用户的历史状态，选择第一页并让应用自行提供其余默认值
@@ -98,7 +104,7 @@ chunks.push([[], {
       this.currentDerivateName = model.id;
     };
 
-    const services = { load, of, BehaviorSubject, config, signal, change, map };
+    const services = { load, of, BehaviorSubject, config, signal, change, map, preferences, remember };
     window.installVehicle(services);
     window.installCabin(services);
     window.installMaintenance(services);
@@ -150,7 +156,7 @@ chunks.push([[], {
       if (!equipment.drive || mode !== modes.Individual || !options.has(name)) {
         return of(new IndividualSetting());
       }
-      const value = new BehaviorSubject('automatic');
+      const value = new BehaviorSubject(preferences.individual?.[name] || 'automatic');
       values.set(name, value);
       return value.pipe(map(switchValue => new IndividualSetting({
         name, id: name, switchValue, switchValueConfiguration: options.get(name)
@@ -159,11 +165,12 @@ chunks.push([[], {
     DriveSelect.prototype.updateIndividualSetting = function (control, value) {
       if (options.get(control.name)?.includes(value)) {
         values.get(control.name).next(value);
+        remember('individual', { ...preferences.individual, [control.name]: value });
         this.updateActiveProfile({ name: modes.Individual });
       }
     };
 
-    // 原厂仪表各布局使用不同的附加显示槽位，选项和选中值在当前会话独立保存
+    // 各布局的附加显示独立保存，切换动力类型时只恢复本车可用的内容
     const Display = load('jqpA').a;
     const skin = load('dBW1').b;
     const layouts = { 经典: skin.Classic, 'S 性能': skin.StackS, 动态: skin.Radius };
@@ -189,8 +196,9 @@ chunks.push([[], {
         configs.push(settings);
         for (const slot of slots) {
           const id = 'additionalContent' + slot;
+          const saved = preferences.additionalContent?.[slot];
           this.icAdditionContentMap[id] = new BehaviorSubject({
-            id, name: id, activeContent: additionalContent[0]
+            id, name: id, activeContent: additionalContent.includes(saved) ? saved : additionalContent[0]
           });
         }
       };
@@ -205,6 +213,8 @@ chunks.push([[], {
     Display.prototype.updateAdditionalContent = function (item, value) {
       const slot = this.icAdditionContentMap[item.id];
       slot.next({ ...slot.value, activeContent: value });
+      const number = item.id.slice('additionalContent'.length);
+      remember('additionalContent', { ...preferences.additionalContent, [number]: value });
     };
     Display.prototype.updateVirtualCockPitControls = function (control, value) {
       const cockpit = Object.keys(layouts).find(label => layouts[label] === value);
@@ -219,7 +229,7 @@ chunks.push([[], {
       if (id !== popup.POPUP_CAR_POPUP_DISPLAY_AND_BRIGHTNESS_VIRTUAL_COCKPIT_HINT_SWITCH) {
         return request.call(this, id, ...args);
       }
-      const accepted = window.confirm('切换虚拟驾驶舱布局？仅在本次离线演示中生效');
+      const accepted = window.confirm('切换当前模拟车辆的虚拟驾驶舱布局？');
       return Promise.resolve({ action: accepted ? action.OK : action.CANCEL });
     };
   }

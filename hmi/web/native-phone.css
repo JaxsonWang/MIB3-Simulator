@@ -1,0 +1,22 @@
+/* 原厂状态栏已显示蓝牙和信号，设备电量仅补在电话页标题的空白处 */
+au3-screen[id="Screen:PHONE_MAIN"] au3-title-line::after {
+  content: var(--phone-battery);
+  position: absolute;
+  left: auto;
+  right: 150px;
+  width: max-content;
+  background: none;
+  top: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  font-size: 28px;
+  color: #c4ccc9;
+  border: none;
+  pointer-events: none;
+}
+/* 仅提供本机数字键盘，不把车机的全局文字搜索和语音信箱呈现为可用服务 */
+au3-screen[id="Screen:PHONE_MAIN"] :is(#Search, #Mailbox) {
+  opacity: .36;
+  pointer-events: none;
+}

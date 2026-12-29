@@ -144,7 +144,7 @@ button:disabled, select:disabled { cursor: default; opacity: .56; }
 .panel-header h1 { font-size: 16px; font-weight: 600; margin: 0; }
 #close { padding: 7px; color: var(--muted); }
 #configuration { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
-.profile-scroll, #simulation, #music {
+.profile-scroll, #simulation, #music, #phone {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -208,7 +208,7 @@ button:disabled, select:disabled { cursor: default; opacity: .56; }
   #backdrop { position: absolute; inset: 0; background: #0008; border-radius: 0; z-index: 1; }
   #backdrop:hover { background: #0008; }
 }
-@media (max-width: 660px) {
+@media (max-width: 760px) {
   .toolbar { padding: 7px 9px; min-height: 50px; }
   .identity { gap: 6px; font-size: 16px; }
   .identity span, .toolbar nav button[data-pane] svg { display: none; }
@@ -219,9 +219,15 @@ button:disabled, select:disabled { cursor: default; opacity: .56; }
   #active-mode { padding-left: 8px; }
 }
 
-@media (max-width: 404px) {
+@media (max-width: 460px) {
   .identity svg { display: none; }
   .toolbar nav button[data-pane] { padding: 8px 5px; }
   .toolbar { padding-inline: 6px; }
   .toolbar #fullscreen { padding-inline: 4px; }
+}
+
+@media (max-width: 360px) {
+  .identity { display: none; }
+  .toolbar nav { width: 100%; justify-content: space-between; }
+  .toolbar nav button { font-size: 12px; }
 }

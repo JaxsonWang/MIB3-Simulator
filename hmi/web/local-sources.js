@@ -8,31 +8,12 @@
       Object.defineProperty(Type.prototype, name, {
         configurable: true,
         set() {
-          Object.defineProperty(this, name, { value: new Subject(value), writable: true });
+          Object.defineProperty(this, name, { value: value instanceof Subject ? value : new Subject(value), writable: true });
         }
       });
     }
 
-    // 本机独立的空设备列表，查询不使用主机蓝牙、联系人或真实账户
-    localStream(load('YEFf').c, 'initialized$', true);
-    const messaging = load('AGsL').a;
-    localStream(messaging, 'accounts$', []);
-    localStream(messaging, 'initialized$', true);
-    const Bluetooth = load('J7Kz').a;
-    const node = {
-      id: 'offline', type: load('vSuY').f.CLASSIC, name: 'MMI Simulator',
-      isActive: true, isAudioPlayerActive: true, isVisible: false, isInquiryActive: false
-    };
-    localStream(Bluetooth, 'nodes$', [node]);
-    localStream(Bluetooth, 'devices$', []);
-    localStream(Bluetooth, 'allPairings$', []);
-    localStream(Bluetooth, 'connectedDevices$', []);
-    localStream(Bluetooth, 'initialized$', true);
-    Bluetooth.prototype.searchForDevices = function () {
-      this.nodes$.next([{ ...node, isInquiryActive: true }]);
-      this.nodes$.next([node]);
-      return Promise.resolve();
-    };
+    window.installNativePhone(load, localStream);
     load('Oguw').a.prototype.retrieveClampSStateOn = () => of(true);
 
     // 更新包不包含可用的导航数据库，由应用自行显示缺失原因

@@ -1,8 +1,8 @@
 // 为原厂设置和服务页提供当前 GUI 版本与会话内的示例值，不接入车辆
-window.installMaintenance = function ({ load, of, BehaviorSubject, config, map }) {
+window.installMaintenance = function ({ load, of, BehaviorSubject, config, map, preferences, remember }) {
   const has = config.equipment;
 
-  // 只切换本次预览的 MMI 文字，语音、仪表和桌面控制面板保持原样
+  // 只切换当前档案的 MMI 文字，语音、仪表和桌面控制面板保持原样
   const language = load('rKuh').c.prototype;
   const locales = load('UlaD').a;
   language.subscribeToVisibleLanguages = function () {
@@ -17,6 +17,7 @@ window.installMaintenance = function ({ load, of, BehaviorSubject, config, map }
       await this.i18nService.changeLanguage(code);
       this.guiLanguageComponent$$.next({ currentLanguage: code, requestedLanguage: code });
       this.guiLanguageChanged$$.next(code);
+      remember('language', code);
     } catch (error) {
       this.logger.error('无法载入本机 MMI 语言资源', code, error);
     } finally {
@@ -47,8 +48,12 @@ window.installMaintenance = function ({ load, of, BehaviorSubject, config, map }
   // 固件的显示服务将亮度引用拼作 brighness，设置只作用于离线 MMI 画布
   const display = load('mwKg').d;
   const brightness = new BehaviorSubject({
-    id: 'mmiBrightness', minValue: 0, maxValue: 10, currentValue: 10
+    id: 'mmiBrightness', minValue: 0, maxValue: 10, currentValue: preferences.brightness ?? 10
   });
+  function applyBrightness(value) {
+    document.body.style.filter = value === 10 ? '' : 'brightness(' + (0.5 + value / 20) + ')';
+  }
+  if (preferences.brightness !== undefined) applyBrightness(preferences.brightness);
   resource(display, 'settings', {
     retrieveSettingObjects: () => of({
       data: [{ name: 'display_1', brighness: { id: brightness.value.id } }]
@@ -58,7 +63,8 @@ window.installMaintenance = function ({ load, of, BehaviorSubject, config, map }
     retrieveValueControlObject: () => brightness.asObservable(),
     updateValueControlObject(id, { currentValue }) {
       brightness.next({ ...brightness.value, currentValue });
-      document.body.style.filter = 'brightness(' + (0.5 + currentValue / 20) + ')';
+      applyBrightness(currentValue);
+      remember('brightness', currentValue);
       return of(id);
     }
   });
@@ -66,13 +72,16 @@ window.installMaintenance = function ({ load, of, BehaviorSubject, config, map }
   // 桌面预览只模拟触控声音的开关和档位，不播放声音或改变宿主音量
   const feedback = load('h0W1');
   const acoustic = new BehaviorSubject({
-    id: 'acoustic', name: feedback.b.ACOUSTIC, status: feedback.c.ON, intensity: feedback.a.MEDIUM
+    id: 'acoustic', name: feedback.b.ACOUSTIC, status: feedback.c.ON, intensity: feedback.a.MEDIUM,
+    ...preferences.feedback
   });
   resource(load('zf0A').a, 'intensities', {
     retrieveIntensityObjects: () => new BehaviorSubject({ data: [acoustic.value] }),
     retrieveIntensityObject: () => acoustic.asObservable(),
     updateIntensityObject(id, patch) {
       acoustic.next({ ...acoustic.value, ...patch });
+      const { status, intensity } = acoustic.value;
+      remember('feedback', { status, intensity });
       return of(id);
     }
   });
@@ -84,12 +93,13 @@ window.installMaintenance = function ({ load, of, BehaviorSubject, config, map }
   const level = sound.d;
   const available = () => of(true);
   function slider(id, minValueX = -9, maxValueX = 9) {
-    return { id, purpose: id, nature: sound.e.INTERVAL1D, minValueX, maxValueX, valueX: 0 };
+    return { id, purpose: id, nature: sound.e.INTERVAL1D, minValueX, maxValueX,
+      valueX: preferences.equalizer?.[id] ?? 0 };
   }
   function choices(id, possibleDiscreteValues) {
     return {
       id, purpose: id, nature: sound.e.DISCRETEVALUES,
-      possibleDiscreteValues, discreteValue: possibleDiscreteValues[0]
+      possibleDiscreteValues, discreteValue: preferences.equalizer?.[id] ?? possibleDiscreteValues[0]
     };
   }
   const equalizer = new BehaviorSubject([
@@ -104,6 +114,8 @@ window.installMaintenance = function ({ load, of, BehaviorSubject, config, map }
     retrieveSettingObjects: () => equalizer.pipe(map(data => ({ data }))),
     updateSettingObject(id, patch) {
       equalizer.next(equalizer.value.map(item => item.id === id ? { ...item, ...patch } : item));
+      const updated = equalizer.value.find(item => item.id === id);
+      remember('equalizer', { ...preferences.equalizer, [id]: updated.discreteValue ?? updated.valueX });
       return of(id);
     }
   });
@@ -118,13 +130,14 @@ window.installMaintenance = function ({ load, of, BehaviorSubject, config, map }
   const radio = load('UhB2');
   const traffic = new BehaviorSubject({
     type: radio.c.TRAFFICANNOUNCEMENTS, id: 'fmTraffic', active: false,
-    possibleSubTypes: [radio.b.FmTa], enabledSubTypes: []
+    possibleSubTypes: [radio.b.FmTa], enabledSubTypes: preferences.traffic ? [radio.b.FmTa] : []
   });
   resource(radioClient, 'announcements', {
     isPresent: available,
     retrieveAnnouncementObjects: () => traffic.pipe(map(item => ({ data: [item] }))),
     updateAnnouncementObject(id, { enabledSubTypes }) {
       traffic.next({ ...traffic.value, enabledSubTypes });
+      remember('traffic', enabledSubTypes.includes(radio.b.FmTa));
       return of(id);
     }
   });
