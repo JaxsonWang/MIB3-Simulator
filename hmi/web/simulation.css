@@ -1,0 +1,184 @@
+/* 离线车辆侧栏，不影响固件页面与配置表单 */
+#simulation {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 18px 20px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.vs-overview {
+  display: grid;
+  grid-template-columns: 1fr 102px;
+  align-items: center;
+  padding: 10px 8px 14px;
+  background: radial-gradient(ellipse 48% 64% at 78% 50%, #263442, transparent);
+}
+.vs-speed { align-self: end; color: var(--muted); }
+.vs-speed strong {
+  font-size: 38px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -1px;
+  color: var(--text);
+}
+.vs-status { color: var(--muted); font-size: 12px; }
+.vs-status[data-read="motion"] { color: var(--accent); }
+.vs-overview .vs-car { grid-column: 2; grid-row: 1 / span 3; width: 100%; }
+.vs-car [data-door] {
+  transform-box: fill-box;
+  transform-origin: top center;
+  transition: transform .22s ease;
+}
+.vs-car .is-open { fill: #f9ae61; stroke: #f9ae61; transform: rotate(40deg); }
+.vs-car .is-open[data-door$="R"] { transform: rotate(-40deg); }
+.vs-lit .vs-headlights { fill: #e2f6ff; stroke: #e2f6ff; filter: drop-shadow(0 -3px 3px #9ce5ff); }
+.vs-reverse .vs-tail { fill: #fa826e; stroke: #fa826e; filter: drop-shadow(0 2px 3px #f66655); }
+
+.vs-group { border-top: 1px solid var(--line); }
+.vs-group > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  padding: 15px 0;
+  font-weight: 600;
+  font-size: 14px;
+  list-style: none;
+}
+.vs-group > summary::-webkit-details-marker { display: none; }
+.vs-group > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.vs-group[open] > summary::after { transform: rotate(225deg); }
+.vs-group > summary:hover { color: var(--accent); }
+.vs-fields, .vs-fields fieldset { display: grid; gap: 12px; min-width: 0; }
+.vs-fields { padding-bottom: 17px; }
+.vs-fields fieldset { margin: 0; padding: 0; border: 0; }
+.vs-fields fieldset:disabled, .vs-toggle:has(:disabled) { opacity: .5; }
+.vs-toggle, .vs-choice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 26px;
+  gap: 8px;
+  cursor: pointer;
+}
+.vs-toggle input {
+  appearance: none;
+  box-sizing: border-box;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 12px;
+  background: #424a56;
+  cursor: pointer;
+}
+.vs-toggle input::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  background: #fff;
+  border-radius: 50%;
+  transition: transform .16s;
+}
+.vs-toggle input:checked { background: var(--accent); }
+.vs-toggle input:checked::before { transform: translateX(14px); background: #142638; }
+.vs-choice select, .vs-choice input {
+  width: 48%;
+  min-width: 0;
+  height: 33px;
+  padding: 4px 8px;
+  background: var(--field);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font: inherit;
+  cursor: pointer;
+}
+.vs-choice input[type="color"] { width: 56px; padding: 2px 4px; }
+.vs-range { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 3px; }
+.vs-range output { color: var(--accent); font-size: 12px; }
+.vs-range input {
+  grid-column: 1 / -1;
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(to right, var(--accent) var(--progress), #434d59 var(--progress)) center / 100% 3px no-repeat;
+  cursor: pointer;
+}
+.vs-range input::-webkit-slider-thumb {
+  appearance: none;
+  height: 14px;
+  width: 14px;
+  border-radius: 50%;
+  background: #e8f3fc;
+  box-shadow: 0 1px 4px #0007;
+}
+.vs-pairs, .vs-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; }
+.vs-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+#simulation > .vs-note { padding: 14px 0; border-top: 1px solid var(--line); }
+.vs-metrics { padding: 12px; border-radius: 7px; background: var(--bg); color: var(--muted); }
+.vs-metrics strong { display: block; font-weight: 500; color: var(--text); font-size: 16px; }
+
+.vs-light { position: relative; overflow: hidden; height: 56px; border-radius: 7px; background: #08090b; }
+.vs-light::before, .vs-light::after { content: ""; position: absolute; width: 110%; left: -5%; }
+.vs-light::before { top: 36%; height: 70%; background: var(--ambient); filter: blur(15px); opacity: var(--surface); }
+.vs-light::after {
+  top: -50%;
+  height: 100%;
+  border-radius: 0 0 50% 50%;
+  box-shadow: 0 2px 1px var(--contour), 0 3px 9px var(--contour);
+  opacity: var(--edge);
+}
+
+.vs-park {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 164px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: repeating-linear-gradient(90deg, #ffffff0b 0 1px, transparent 1px 22px),
+    repeating-linear-gradient(#ffffff0b 0 1px, transparent 1px 22px), var(--bg);
+  opacity: .52;
+}
+.vs-park.is-active { opacity: 1; }
+.vs-park .vs-car { width: 66px; transform: rotate(var(--steer)); }
+.vs-barrier {
+  position: absolute;
+  top: calc(24% - var(--space));
+  width: 26%;
+  height: 5px;
+  background: var(--signal);
+  border-radius: 9px;
+  box-shadow: 0 0 10px var(--signal);
+}
+.vs-park[data-view="全景"] .vs-barrier {
+  inset: calc(24% - var(--space)) calc(40% - var(--space));
+  border: 2px dashed var(--signal);
+  border-radius: 40%;
+  background: none;
+  width: auto;
+  height: auto;
+}
+.vs-park[data-view="后方"] .vs-barrier { top: auto; bottom: calc(24% - var(--space)); }
+.vs-park[data-view="侧方"] .vs-barrier { top: 28%; right: calc(40% - var(--space)); height: 44%; width: 5px; }
+#simulation :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .vs-car [data-door], .vs-toggle input::before { transition: none; }
+}

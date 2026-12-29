@@ -1,10 +1,14 @@
-"""只读检查 MIB3 升级包目录和本机 QEMU，不启动固件"""
+"""检查 MIB3 升级包与 QEMU 环境，或在浏览器中运行离线 HMI"""
 
 import argparse
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+
+if __name__ == "__main__" and sys.version_info < (3, 10):
+    sys.exit(f"当前 Python {sys.version.split()[0]} 版本过低，请使用 Python 3.10 或更高版本运行")
 
 
 def inspect_package(root: Path) -> None:
@@ -79,15 +83,25 @@ def main() -> int:
     inspect.add_argument("root", type=Path, help="包含 Data 和 Meta 的目录")
     qemu = commands.add_parser("qemu", help="检查 QEMU 版本与 virt 虚拟板")
     qemu.add_argument("--binary", type=Path, help="本机 qemu-system-aarch64 可执行文件路径")
+    hmi = commands.add_parser("hmi", help="从本机升级包启动离线 HMI，不启动完整固件")
+    hmi.add_argument("root", type=Path, nargs="?", help="包含 Data 和 Meta 的目录，省略时弹窗选择")
+    hmi.add_argument("--slot", help="选择升级包中的 IVI 槽位")
+    hmi.add_argument("--port", type=int, default=0, help="本机 HTTP 端口，默认自动选择")
+    hmi.add_argument("--no-browser", action="store_true", help="只打印访问地址，不自动打开浏览器")
     args = parser.parse_args()
 
     try:
         if args.command == "inspect":
             inspect_package(args.root)
-        else:
+        elif args.command == "qemu":
             check_qemu(args.binary)
+        else:
+            from hmi.server import run_hmi
+
+            run_hmi(args.root, args.slot, args.port, not args.no_browser)
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
-        print(f"检查失败，{error}", file=sys.stderr)
+        action = "启动失败" if args.command == "hmi" else "检查失败"
+        print(f"{action}，{error}", file=sys.stderr)
         return 1
     return 0
 
