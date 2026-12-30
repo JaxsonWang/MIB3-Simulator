@@ -91,6 +91,7 @@ chunks.push([[], {
     // 仅供主屏初始化，不代表真实车辆组件、点火状态或服务可用性
     provide(load('IIJH').a, 'systemComponentsAvailable$', true);
     load('Oguw').a.prototype.retrieveClamp15StateOn = () => signal('ignition');
+    window.installAed(load('jgeG').a);
     const Applications = load('1kXr').a;
     provide(Applications, 'homescreenApps$', catalog.d.map(item => item.app).filter(Boolean));
     provide(Applications, 'directAccessApps$', catalog.c.map(item => item.app).filter(Boolean));
