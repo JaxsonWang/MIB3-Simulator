@@ -119,6 +119,14 @@ class HmiServer(ThreadingHTTPServer):
         self._lock = Lock()
         super().__init__(("127.0.0.1", port), HmiHandler)
 
+    def read_resource(self, name: str) -> bytes:
+        """按已校验的相对路径读取页面，允许联动服务单独提供旧版 WebView 资源"""
+        if name in VIEWER:
+            return VIEWER[name].read_bytes()
+        if name == "index.html":
+            return self.entry
+        return self.firmware.read(name)
+
     def get_request(self):
         connection, address = super().get_request()
         with self._lock:
@@ -252,12 +260,7 @@ class HmiHandler(BaseHTTPRequestHandler):
 
         compressed = name.startswith(("i18n/eight-inch/", "i18n/ten-inch/")) and name.endswith(".json")
         try:
-            if name in VIEWER:
-                body = VIEWER[name].read_bytes()
-            elif name == "index.html":
-                body = self.server.entry
-            else:
-                body = self.server.firmware.read(name + ".gz" if compressed else name)
+            body = self.server.read_resource(name + ".gz" if compressed else name)
         except FileNotFoundError:
             return self.send_error(404)
         except (ValueError, OSError) as error:
@@ -318,8 +321,10 @@ def choose_directory() -> Path | None:
         window = tk.Tk()
         try:
             window.withdraw()
+            # macOS 会将选择框附着到指定的父窗口，隐藏窗口的位置可能在屏幕外
+            parent = None if sys.platform == "darwin" else window
             path = filedialog.askdirectory(
-                parent=window, title="选择包含 Data 和 Meta 的升级包目录", mustexist=True
+                parent=parent, title="选择包含 Data 和 Meta 的升级包目录", mustexist=True
             )
         finally:
             window.destroy()

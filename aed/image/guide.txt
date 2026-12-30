@@ -1,0 +1,16 @@
+MIB3 Simulator · AED 0412 与 MMI 4420 联动
+
+适用于已经准备好专用 Android 9 模拟器的 Apple Silicon Mac，需要原生 64 位 Python 3.10 或更新版本
+
+双击「启动联动.command」，首次依次选择本机已准备的 output/aed-p1 文件夹和包含 Data、Meta 的 4420 升级包根目录
+请仅选择自己信任的资源文件夹，程序会使用其中的 Android SDK、esbuild 和专用模拟器组件
+启动过程中保留磁盘映像和终端窗口，按 Ctrl+C 停止联动，之后可推出磁盘映像
+再次双击会复用已选目录，出现端口已占用提示时先查看原来的联动窗口
+联动就绪后，双击「应用信息.command」查看当前驾驶员的应用，或双击「Audi connect 设置.command」打开原厂设置
+
+本机目录记录存放在 ~/Library/Application Support/MIB3-Simulator/linked.json
+如需更换目录，请在终端中将「启动联动.command」拖入命令行，追加空格和 --configure 再按回车，确认后再次双击启动
+移动专用 AVD 前请按项目内 aed/README.md 的要求重新准备路径，启动器不会重写运行中的 AVD 配置
+
+镜像包含本项目的联动程序和网页脚本，另需自行准备有权使用的 0412 与 4420 资源
+完整原厂 SystemUI、实车通信硬件和在线服务不随镜像提供

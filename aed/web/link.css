@@ -1,0 +1,9 @@
+/* 同一 WebView 复用原厂画布，桌面模式的可触摸区域由 Android 合成器裁切 */
+body { display: block; background: black; }
+:root { color-scheme: normal; }
+.toolbar, .status, #panel, #backdrop { display: none; }
+.workspace, .console, #stage { display: block; width: 100%; height: 100%; }
+:root, body.aed-home, .aed-home #stage { background: transparent; }
+#loading { top: 123px; right: 0; bottom: 0; left: 127px; font-size: 24px; }
+.aed-banner #loading { top: 285px; }
+.aed-shade #loading, .aed-popup #loading { visibility: hidden; }

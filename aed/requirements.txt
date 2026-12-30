@@ -1,0 +1,4 @@
+# 仅用于读取本机 AED 0412 的 ext4 镜像，独立 HMI 无需安装
+dissect.extfs==3.15
+dissect.cstruct==4.7
+dissect.util==3.24

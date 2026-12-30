@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="me.i95.mib3simulator.emptyconfig"
+    android:versionCode="1"
+    android:versionName="1">
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="33" />
+    <application android:label="AED 离线空配置" android:allowBackup="false" android:testOnly="true">
+        <provider
+            android:name=".EmptyConfig"
+            android:authorities="com.elektrobit.aed.provider.coding"
+            android:exported="true" />
+    </application>
+</manifest>

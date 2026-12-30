@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="me.i95.mib3simulator.link"
+    android:versionCode="4"
+    android:versionName="4">
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="28" />
+    <application
+        android:allowBackup="false"
+        android:label="MIB3 · 4420"
+        android:testOnly="true"
+        android:theme="@android:style/Theme.NoDisplay">
+        <activity
+            android:name=".MmiActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:excludeFromRecents="true" />
+        <service
+            android:name=".SystemUiHost"
+            android:exported="true"
+            android:permission="android.permission.MEDIA_CONTENT_CONTROL"
+            android:process=":systemui" />
+    </application>
+</manifest>

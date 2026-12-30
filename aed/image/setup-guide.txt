@@ -1,0 +1,19 @@
+MIB3 Simulator · AED 0412 与 MMI 4420 首次导入
+
+需要 Apple Silicon Mac、原生 Python 3.10 或更新版本，以及你有权使用的完整中国区 4420 固件和 Android SDK
+SDK 必须已安装 Android Emulator、Android SDK Platform-Tools 和 Android 9 Google APIs ARM64 系统镜像
+系统镜像的 SDK 包名为 system-images;android-28;google_apis;arm64-v8a
+
+双击「启动联动.command」，按提示选择直接包含 Data、Meta 和内置 AED 0412 升级包的 4420 根目录，再选择可信的 SDK 根目录
+首次会从固件提取所需文件并建立专用模拟器，后续直接双击启动即可
+请保留原来的固件和 SDK 目录，首次导入和运行期间保持映像挂载、终端打开
+若首次启动 Android 时出现全屏提示，请点击「知道了」，等待终端提示联动就绪
+联动就绪后，可双击「应用信息.command」查看当前驾驶员的应用，或双击「Audi connect 设置.command」打开原厂设置
+按 Ctrl+C 可结束联动，随后可推出映像，Android 模拟器可从其窗口单独关闭
+
+本机专用环境位于 ~/Library/Application Support/MIB3-Simulator/Environments
+启动器与精简版共用同目录上一级的 linked.json，已有可用配置时直接复用
+若要重新导入，先退出之前的联动和专用模拟器，再将「启动联动.command」拖入终端，追加空格和 --configure 后按回车
+重新导入创建独立环境，成功后切换到新目录，旧目录和用户数据会保留
+本机样品未签名或公证，不含完整原厂系统、固件、SDK 或已运行的 AVD，不提供实车通信和在线服务
+仅限个人本机验证，第三方许可随映像保留在 .python 和 .seed/node_modules/esbuild

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 仅公开列表入口，宿主不请求系统权限，也不注册原厂系统包的 Intent 过滤器 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="me.i95.mib3simulator.appinfo"
+    android:versionCode="1"
+    android:versionName="1">
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="28"/>
+    <application
+        android:name=".Archive"
+        android:appComponentFactory=".Archive$Factory"
+        android:allowBackup="false"
+        android:testOnly="true"
+        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:label="0412 应用信息">
+        <activity
+            android:name=".Viewer"
+            android:screenOrientation="landscape"
+            android:excludeFromRecents="true"
+            android:exported="true" />
+    </application>
+</manifest>
